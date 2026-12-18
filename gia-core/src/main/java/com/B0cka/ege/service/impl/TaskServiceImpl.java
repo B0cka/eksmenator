@@ -158,7 +158,6 @@ public class TaskServiceImpl implements TaskService {
             throw new NotFoundException("Юзера с id " + userId + " не существует!");
         }
 
-        // 1. Берём ВСЕ id из кэша (без фильтрации по source)
         Set<Long> allIds = taskIdCache.getIdsByTypeAndGradeAndSubject(type, grade, subject);
         if (allIds.isEmpty()) {
             List<Long> fromDb = taskRepository.findIdsByGradeAndTaskTypeAndSubject(grade, type, subject);
@@ -166,10 +165,8 @@ public class TaskServiceImpl implements TaskService {
             allIds = Set.copyOf(fromDb);
         }
 
-        // 2. Грузим сущности одним запросом
         List<TaskEntity> allTasks = taskRepository.findAllById(allIds);
 
-        // 3. Фильтруем по source, если задан
         List<TaskEntity> filtered;
         boolean usedFallback = false;
 
@@ -177,8 +174,6 @@ public class TaskServiceImpl implements TaskService {
             filtered = allTasks.stream()
                     .filter(t -> source.equalsIgnoreCase(t.getSource()))
                     .toList();
-
-            // 4. FALLBACK: если в source нет задач (или меньше count) — берём все
             if (filtered.size() < count) {
                 log.warn("⚠️ Source='{}' has only {} tasks for grade={} type={} subject={}, " +
                                 "fallback to ALL sources ({} available)",
@@ -189,26 +184,20 @@ public class TaskServiceImpl implements TaskService {
         } else {
             filtered = allTasks;
         }
-
-        // 5. Вычитаем уже решённые (кэш общий, без учёта source)
         Set<Long> solvedIds = userCache.getSolvedIds(userId, grade, subject);
         List<TaskEntity> available = filtered.stream()
                 .filter(t -> !solvedIds.contains(t.getId()))
                 .toList();
 
-        // 6. Если все решены — сбрасываем и берём заново (из отфильтрованного набора!)
         if (available.isEmpty()) {
             userCache.clearSolved(userId, grade, subject);
             available = filtered;
         }
-
-        // 7. shuffle + limit
         List<TaskEntity> shuffled = new ArrayList<>(available);
         Collections.shuffle(shuffled);
         int limit = Math.min(count, shuffled.size());
         List<TaskEntity> selected = shuffled.subList(0, limit);
 
-        // 8. Сохраняем в кэш выданных (source не важен — ID уникальны)
         List<Long> selectedIds = selected.stream().map(TaskEntity::getId).toList();
         userCache.addSolvedToCache(userId, selectedIds, grade, subject);
         taskHistoryService.saveIssuedTasksAsync(userId, selectedIds, grade, subject);
@@ -239,8 +228,6 @@ public class TaskServiceImpl implements TaskService {
         }
 
         List<TaskEntity> allTasks = taskRepository.findAllById(allIds);
-
-        // Фильтрация по source + fallback
         List<TaskEntity> filtered;
         if (source != null && !source.isBlank()) {
             filtered = allTasks.stream()

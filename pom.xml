@@ -15,6 +15,7 @@
         <module>SMTP_Service</module>
         <module>parser-service</module>
         <module>solver</module>
+        <module>hint-generator</module>
 
     </modules>
 

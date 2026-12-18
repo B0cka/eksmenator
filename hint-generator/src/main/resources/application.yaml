@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: hint-generator
+  main:
+    web-application-type: none
+    banner-mode: off
+  # Отдельная роль с правами только на чтение заданий/попыток и запись task_hints + hint_generation_log
+  # (sql/create-hint-generator-role.sql). Схемой владеет gia-core через Liquibase, здесь её нет.
+  datasource:
+    url: ${HINTS_DB_URL:jdbc:postgresql://localhost:5433/ege}
+    username: ${HINTS_DB_USER:hint_generator}
+    password: ${HINTS_DB_PASSWORD}
+
+hints:
+  run:
+    subject: math
+    limit: 20
+    task-types: []
+    # Задания с чертежами (типы 1 и 3) — во вторую очередь
+    skip-figures: true
+    dry-run: false
+    # v2: тон «репетитор в переписке» и явное правило юникод-математики в промпте нарезки
+    prompt-version: v2
+    # true — перегенерировать уже обработанные задания (после смены промптов), перезаписывая VERIFIED
+    regenerate: false
+
+  # Solver и критик — модели разных вендоров (DeepSeek и Alibaba Qwen), чтобы критик не разделял
+  # слепые пятна решателя. Ключи только из env, значений по умолчанию нет — без них не стартуем.
+  ai:
+    solver:
+      provider: deepseek
+      base-url: ${HINTS_SOLVER_BASE_URL:https://api.deepseek.com}
+      model: ${HINTS_SOLVER_MODEL:deepseek-reasoner}
+      api-key: ${HINTS_SOLVER_API_KEY}
+      # у reasoning-модели в лимит входит и цепочка рассуждений; temperature она не принимает
+      max-tokens: 16384
+      read-timeout-sec: 300
+    critic:
+      provider: dashscope
+      # Материковый регион Alibaba Cloud: https://dashscope.aliyuncs.com/compatible-mode/v1
+      base-url: ${HINTS_CRITIC_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
+      # Обязательно другая модель, чем solver — иначе приложение не стартует
+      model: ${HINTS_CRITIC_MODEL:qwen-plus}
+      api-key: ${HINTS_CRITIC_API_KEY}
+      max-tokens: 2048
+      temperature: 0.1
+      read-timeout-sec: 120

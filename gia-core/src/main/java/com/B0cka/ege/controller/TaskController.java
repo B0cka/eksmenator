@@ -22,10 +22,6 @@ public class TaskController {
 
     private final TaskService taskService;
 
-    /**
-     * One request issues one Flow task. subject is required; source is optional and strict.
-     * TASK, DAILY_COMPLETED and NO_TASKS_AVAILABLE are normal HTTP 200 responses.
-     */
     @PreAuthorize("hasRole('USER') or hasRole('CONUSER') or hasRole('GOD_MODE')")
     @PostMapping("/{grade}/tasks/flow/next")
     public ResponseEntity<FlowNextResult> nextFlowTask(
@@ -40,7 +36,6 @@ public class TaskController {
             default -> throw new NotFoundException("Неизвестный grade = " + grade);
         };
 
-        // Use the existing ResponseStatusException handler for both absent and blank values.
         if (subject == null || subject.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Параметр subject обязателен");
         }
